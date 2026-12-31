@@ -35,24 +35,38 @@ jobs:
         run: |
           test -f Android17XperiaLauncher.zip
           unzip -q Android17XperiaLauncher.zip -d "$RUNNER_TEMP/project"
+          test -f "$RUNNER_TEMP/project/Android17XperiaLauncher/settings.gradle.kts"
           test -f "$RUNNER_TEMP/project/Android17XperiaLauncher/app/build.gradle.kts"
 
-      - name: Configure Maven Central mirror
+      - name: Add Maven Central mirror
         run: |
-          cat > "$RUNNER_TEMP/maven-mirror.init.gradle" <<'EOF'
-          allprojects {
+          python3 - <<'PY'
+          from pathlib import Path
+
+          settings = Path("$RUNNER_TEMP/project/Android17XperiaLauncher/settings.gradle.kts")
+          text = settings.read_text(encoding="utf-8")
+          old = """dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
               repositories {
-                  maven {
-                      name = "GoogleMavenCentralMirror"
-                      url = uri("https://maven-central.storage-download.googleapis.com/maven2")
-                  }
-              }
-          }
-          EOF
+                  google()
+                  mavenCentral()
+          """
+          new = """dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2") }
+                  mavenCentral()
+          """
+          if old not in text:
+              raise SystemExit("Could not find the expected dependencyResolutionManagement repositories block.")
+          settings.write_text(text.replace(old, new, 1), encoding="utf-8")
+          print("Maven Central mirror added to settings.gradle.kts")
+          PY
 
       - name: Build debug APK
         working-directory: ${{ runner.temp }}/project/Android17XperiaLauncher
-        run: gradle --init-script "$RUNNER_TEMP/maven-mirror.init.gradle" --no-daemon assembleDebug --stacktrace
+        run: gradle --no-daemon assembleDebug --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
