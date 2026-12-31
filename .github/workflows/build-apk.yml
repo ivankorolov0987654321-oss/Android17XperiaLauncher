@@ -68,76 +68,9 @@ jobs:
           print("Maven Central mirror added to settings.gradle.kts")
           PY
 
-      - name: Patch Compose compatibility
+      - name: Patch launcher source
         run: |
-          python3 - <<'PY'
-          import os
-          from pathlib import Path
-
-          source = Path(os.environ["RUNNER_TEMP"]) / "project/Android17XperiaLauncher/app/src/main/java/com/wallpaperstudio/launcher17/MainActivity.kt"
-          code = source.read_text(encoding="utf-8")
-
-          old_insets = "            contentWindowInsets = WindowInsets.safeDrawing\n"
-          if old_insets not in code:
-              raise SystemExit("Could not locate the unsupported WindowInsets.safeDrawing line.")
-          code = code.replace(old_insets, "", 1)
-
-          old_search = ".combinedClickable(onClick = { drawerOpen = true }, onLongClick = { settingsOpen = true })"
-          new_search = ".clickable(onClick = { drawerOpen = true })"
-          if old_search not in code:
-              raise SystemExit("Could not locate the search bar combinedClickable call.")
-          code = code.replace(old_search, new_search, 1)
-
-          import_line = "import androidx.compose.foundation.background\n"
-          extra_imports = [
-              "import androidx.compose.foundation.clickable\n",
-              "import androidx.compose.foundation.gestures.awaitEachGesture\n",
-              "import androidx.compose.foundation.gestures.awaitFirstDown\n",
-              "import androidx.compose.ui.input.pointer.PointerEventPass\n",
-              "import androidx.compose.ui.input.pointer.pointerInput\n",
-              "import kotlin.math.abs\n",
-          ]
-          if import_line not in code:
-              raise SystemExit("Could not locate the foundation import section.")
-          for item in extra_imports:
-              if item not in code:
-                  code = code.replace(import_line, import_line + item, 1)
-                  import_line = import_line + item
-
-          old_modifier = """                    .padding(horizontal = 18.dp, vertical = 10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-"""
-          new_modifier = """                    .padding(horizontal = 18.dp, vertical = 10.dp)
-                    .pointerInput(drawerOpen) {
-                        awaitEachGesture {
-                            val down = awaitFirstDown(
-                                requireUnconsumed = false,
-                                pass = PointerEventPass.Initial
-                            )
-                            var opened = false
-                            do {
-                                val event = awaitPointerEvent(PointerEventPass.Initial)
-                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                val deltaY = change.position.y - down.position.y
-                                val deltaX = abs(change.position.x - down.position.x)
-                                if (!opened && deltaY < -72.dp.toPx() && abs(deltaY) > deltaX * 1.25f) {
-                                    opened = true
-                                    drawerOpen = true
-                                    change.consume()
-                                }
-                            } while (event.changes.any { it.pressed })
-                        }
-                    },
-                horizontalAlignment = Alignment.CenterHorizontally
-"""
-          if old_modifier not in code:
-              raise SystemExit("Could not locate the home-screen Column modifier.")
-          if ".pointerInput(drawerOpen)" not in code:
-              code = code.replace(old_modifier, new_modifier, 1)
-
-          source.write_text(code, encoding="utf-8")
-          print("Compose compatibility fixes applied.")
-          PY
+          python3 .github/scripts/patch_launcher.py "$RUNNER_TEMP/project/Android17XperiaLauncher/app/src/main/java/com/wallpaperstudio/launcher17/MainActivity.kt"
 
       - name: Build debug APK
         working-directory: ${{ runner.temp }}/project/Android17XperiaLauncher
