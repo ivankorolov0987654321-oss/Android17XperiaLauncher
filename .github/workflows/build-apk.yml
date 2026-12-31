@@ -1,3 +1,17 @@
+name: Build Android APK
+
+'on':
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -19,12 +33,13 @@
 
       - name: Extract project archive
         run: |
+          test -f Android17XperiaLauncher.zip
           unzip -q Android17XperiaLauncher.zip -d "$RUNNER_TEMP/project"
           test -f "$RUNNER_TEMP/project/Android17XperiaLauncher/app/build.gradle.kts"
 
       - name: Build debug APK
         working-directory: ${{ runner.temp }}/project/Android17XperiaLauncher
-        run: gradle --no-daemon assembleDebug
+        run: gradle --no-daemon assembleDebug --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
