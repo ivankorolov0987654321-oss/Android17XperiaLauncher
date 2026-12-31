@@ -41,9 +41,10 @@ jobs:
       - name: Add Maven Central mirror
         run: |
           python3 - <<'PY'
+          import os
           from pathlib import Path
 
-          settings = Path("$RUNNER_TEMP/project/Android17XperiaLauncher/settings.gradle.kts")
+          settings = Path(os.environ["RUNNER_TEMP"]) / "project/Android17XperiaLauncher/settings.gradle.kts"
           text = settings.read_text(encoding="utf-8")
           old = """dependencyResolutionManagement {
               repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
