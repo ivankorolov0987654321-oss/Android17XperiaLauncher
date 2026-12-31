@@ -65,6 +65,36 @@ jobs:
           print("Maven Central mirror added to settings.gradle.kts")
           PY
 
+      - name: Patch Compose compatibility
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          source = Path(os.environ["RUNNER_TEMP"]) / "project/Android17XperiaLauncher/app/src/main/java/com/wallpaperstudio/launcher17/MainActivity.kt"
+          code = source.read_text(encoding="utf-8")
+
+          old_insets = "            contentWindowInsets = WindowInsets.safeDrawing\n"
+          if old_insets not in code:
+              raise SystemExit("Could not locate the unsupported WindowInsets.safeDrawing line.")
+          code = code.replace(old_insets, "", 1)
+
+          old_search = ".combinedClickable(onClick = { drawerOpen = true }, onLongClick = { settingsOpen = true })"
+          new_search = ".clickable(onClick = { drawerOpen = true })"
+          if old_search not in code:
+              raise SystemExit("Could not locate the search bar combinedClickable call.")
+          code = code.replace(old_search, new_search, 1)
+
+          import_line = "import androidx.compose.foundation.background\n"
+          if "import androidx.compose.foundation.clickable\n" not in code:
+              if import_line not in code:
+                  raise SystemExit("Could not locate the foundation import section.")
+              code = code.replace(import_line, import_line + "import androidx.compose.foundation.clickable\n", 1)
+
+          source.write_text(code, encoding="utf-8")
+          print("Compose compatibility fixes applied.")
+          PY
+
       - name: Build debug APK
         working-directory: ${{ runner.temp }}/project/Android17XperiaLauncher
         run: gradle --no-daemon assembleDebug --stacktrace
