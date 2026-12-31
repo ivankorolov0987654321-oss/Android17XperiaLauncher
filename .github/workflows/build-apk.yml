@@ -37,9 +37,22 @@ jobs:
           unzip -q Android17XperiaLauncher.zip -d "$RUNNER_TEMP/project"
           test -f "$RUNNER_TEMP/project/Android17XperiaLauncher/app/build.gradle.kts"
 
+      - name: Configure Maven Central mirror
+        run: |
+          cat > "$RUNNER_TEMP/maven-mirror.init.gradle" <<'EOF'
+          allprojects {
+              repositories {
+                  maven {
+                      name = "GoogleMavenCentralMirror"
+                      url = uri("https://maven-central.storage-download.googleapis.com/maven2")
+                  }
+              }
+          }
+          EOF
+
       - name: Build debug APK
         working-directory: ${{ runner.temp }}/project/Android17XperiaLauncher
-        run: gradle --no-daemon assembleDebug --stacktrace
+        run: gradle --init-script "$RUNNER_TEMP/maven-mirror.init.gradle" --no-daemon assembleDebug --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
