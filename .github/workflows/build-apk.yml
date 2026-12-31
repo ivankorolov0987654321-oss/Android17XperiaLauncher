@@ -2,6 +2,9 @@ name: Build Android APK
 
 'on':
   workflow_dispatch: {}
+  push:
+    branches:
+      - main
 
 permissions:
   contents: read
@@ -37,6 +40,10 @@ jobs:
           unzip -q Android17XperiaLauncher.zip -d "$RUNNER_TEMP/project"
           test -f "$RUNNER_TEMP/project/Android17XperiaLauncher/settings.gradle.kts"
           test -f "$RUNNER_TEMP/project/Android17XperiaLauncher/app/build.gradle.kts"
+
+      - name: Inspect launcher source for gesture behavior
+        run: |
+          nl -ba "$RUNNER_TEMP/project/Android17XperiaLauncher/app/src/main/java/com/wallpaperstudio/launcher17/MainActivity.kt" | sed -n '250,430p'
 
       - name: Add Maven Central mirror
         run: |
